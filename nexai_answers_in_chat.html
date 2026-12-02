@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXAI — поиск с ответами</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100d18;color:#f5f1ff;font:16px system-ui,Arial}.app{max-width:900px;margin:auto;height:100dvh;min-height:520px;display:flex;flex-direction:column;padding:16px;background:radial-gradient(ellipse at top,#30234b,#100d18 60%)}header{font-size:25px;font-weight:800;padding:12px 4px;border-bottom:1px solid #403451}header span{color:#b69aff}.note,.foot{font-size:12px;color:#b8accb;margin:9px 0}#chat{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:14px 2px}.msg{padding:12px 15px;border-radius:16px;max-width:94%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.48}.bot{background:#241d30;border:1px solid #403451;align-self:flex-start}.user{background:#59417c;align-self:flex-end}.sources{margin-top:10px;display:grid;gap:9px}.source{border-top:1px solid #514364;padding-top:8px}.source a{color:#c9adff;font-weight:650}.source p{margin:4px 0;color:#d2c9df;font-size:14px}form{display:flex;gap:8px}input{min-width:0;flex:1;background:#211a2c;color:white;border:1px solid #514364;border-radius:13px;padding:13px;font:inherit}button{background:#8c68c5;color:white;border:0;border-radius:13px;padding:10px 16px;font:inherit;cursor:pointer}button:disabled{opacity:.55}
+</style></head>
+<body><main class="app">
+<header>NEX<span>AI</span></header><div class="note">Поиск по открытым энциклопедическим источникам · без API-ключа</div>
+<section id="chat" aria-live="polite"><div class="msg bot">Привет! Задай вопрос. Я выполню поиск по Wikipedia и покажу найденную информацию прямо здесь, со ссылками на источники.</div></section>
+<form id="form"><input id="query" placeholder="Напиши вопрос…" autocomplete="off"><button id="send" type="submit">Найти ответ</button></form>
+<div class="foot">Сейчас встроен поиск Wikipedia. Для полноценного поиска Google и чтения произвольных сайтов нужен серверный поисковый сервис; одна HTML-страница не может безопасно обходить ограничения браузера.</div>
+</main>
+<script>
+(function(){
+const form=document.getElementById('form'),input=document.getElementById('query'),send=document.getElementById('send'),chat=document.getElementById('chat');
+function addText(text,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
+async function search(q){
+ const url='https://ru.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q)+'&gsrnamespace=0&gsrlimit=5&prop=extracts&exintro=1&explaintext=1&exsentences=4&format=json&origin=*';
+ const r=await fetch(url);if(!r.ok)throw new Error('Источник временно недоступен (HTTP '+r.status+')');
+ const data=await r.json();const pages=Object.values(data.query?.pages||{}).sort((a,b)=>(a.index||99)-(b.index||99));
+ return pages.map(p=>({title:p.title,extract:(p.extract||'').trim(),url:'https://ru.wikipedia.org/?curid='+p.pageid})).filter(x=>x.extract);
+}
+function renderResults(items,holder){
+ if(!items.length){holder.textContent='По этому запросу ничего не найдено в Wikipedia. Попробуй переформулировать вопрос.';return;}
+ holder.textContent='Нашёл материалы. Краткое содержание первых результатов:';
+ const box=document.createElement('div');box.className='sources';
+ items.forEach(item=>{const card=document.createElement('div');card.className='source';const a=document.createElement('a');a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.title;const p=document.createElement('p');p.textContent=item.extract;card.append(a,p);box.appendChild(card);});
+ holder.appendChild(box);
+}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();const q=input.value.trim();if(!q)return;
+ addText(q,'user');input.value='';send.disabled=true;const waiting=addText('Ищу материалы и загружаю выдержки из источников…','bot');
+ try{const results=await search(q);waiting.textContent='Результаты поиска по Wikipedia:';renderResults(results,waiting);}
+ catch(err){waiting.textContent='Не удалось выполнить поиск: '+err.message+'. Проверь подключение к интернету и попробуй ещё раз.';}
+ finally{send.disabled=false;input.focus();chat.scrollTop=chat.scrollHeight;}
+});
+})();
+</script></body></html>
